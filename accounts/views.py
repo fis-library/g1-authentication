@@ -73,7 +73,7 @@ def parse_ids(raw):
         raise ApiError(400, "INVALID_PARAMETER", "Hace falta al menos un id.", {"ids": raw})
     if len(ids) > s.MAX_IDS:
         raise ApiError(400, "TOO_MANY_IDS", f"Como mucho {s.MAX_IDS} ids.", {"count": len(ids)})
-    bad = [i for i in ids if not re.fullmatch(s.OBJECT_ID, i)]
+    bad = [i for i in ids if not re.fullmatch(s.USER_ID, i)]
     if bad:
         raise ApiError(400, "INVALID_PARAMETER", "Hay ids mal formados.", {"ids": bad})
     return ids
@@ -84,9 +84,10 @@ class UserListView(APIView):
         operation_id="listUsers", tags=[TAG_USERS],
         summary="Nombre y avatar de varios lectores (?ids=), para otros micros",
         description=(
-            "Hasta 50 ids; devuelve los que existen, en el orden pedido. Las cuentas eliminadas vienen con "
-            "`deleted: true` y `username` y `avatarUrl` a null. `total` es el número encontrado.\n\n"
-            "Stub A1: datos fijos. La consulta real y `?username=` llegan con A4."
+            "Hasta 50 ids; devuelve uno por id, en el orden pedido. Las cuentas eliminadas vienen con "
+            "`deleted: true` y `username` y `avatarUrl` a null. `total` es el número de elementos.\n\n"
+            "Stub A1: 4 lectores fijos y, para cualquier otro id (también `u-123`), un lector inventado "
+            "`lector_<6 últimos caracteres>` sin avatar. La consulta real y `?username=` llegan con A4."
         ),
         parameters=[s.UserListParams],
         responses={200: s.UserSummaryPage, 400: BAD_REQUEST, 401: UNAUTHORIZED},

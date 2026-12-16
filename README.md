@@ -41,7 +41,21 @@ salvo `health`, `ready`, `docs` y `openapi.json`.
 | GET | `docs`, `openapi.json` | Swagger UI y esquema OpenAPI |
 | GET | `users?ids=a,b` | Nombre y avatar de hasta 50 lectores, para otros micros |
 
-`users` es un stub con datos fijos ([`accounts/fixtures.py`](accounts/fixtures.py)).
+`users` es un stub sin MongoDB ([`accounts/fixtures.py`](accounts/fixtures.py)), hasta A4:
+
+- Para **cualquier id** (letras, números, `-` y `_`; también los de los tokens dummy, como `u-123`)
+  devuelve un lector inventado y siempre igual: `username` = `lector_<6 últimos caracteres>`
+  (`u-123` → `lector_u_123`), `avatarUrl: null` (se pintan las iniciales) y `deleted: false`.
+- Hay 4 lectores fijos para probar los otros casos:
+
+| id | Caso |
+|---|---|
+| `675a1f0c2b9e4a0012345601` | `ana_lectora`, con avatar subido |
+| `675a1f0c2b9e4a0012345602` | `lectora_macondo`, con avatar predefinido |
+| `675a1f0c2b9e4a0012345603` | `pepe_basico`, sin avatar (iniciales) |
+| `675a1f0c2b9e4a0012345699` | Cuenta eliminada: `deleted: true`, `username` y `avatarUrl` a `null` |
+
+Con el JWT de A2 los ids serán ObjectId (24 caracteres hexadecimales).
 
 ## Eventos
 

@@ -35,11 +35,12 @@ class UserSummarySerializer(serializers.Serializer):
 UserSummaryPage = paginated(UserSummarySerializer, "UserSummaryPage")
 
 
-OBJECT_ID = r"^[a-f0-9]{24}$"
+# Mientras dure el dummy se acepta cualquier id (los de otros grupos no son ObjectId).
+USER_ID = r"^[A-Za-z0-9_-]{1,64}$"
 MAX_IDS = 50
 
 
 class UserListParams(serializers.Serializer):
     ids = serializers.CharField(
-        help_text="Hasta 50 userId separados por comas. Devuelve solo los que existen, en el orden pedido.",
+        help_text="Hasta 50 userId separados por comas. Devuelve uno por id, en el orden pedido.",
     )

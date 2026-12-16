@@ -1,0 +1,20 @@
+# Solo para desarrollo local (conventions.md §7): la MongoDB del micro.
+# El micro se arranca con `python manage.py runserver` (el Dockerfile es la tarea I1)
+# y el compose global vive en el repo `app`.
+services:
+  mongo:
+    image: mongo:7
+    container_name: g1-authentication-mongo
+    ports:
+      # Cambia el puerto del host con AUTH_MONGO_PORT si el 27017 ya está ocupado.
+      - "${AUTH_MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mongo-data:

@@ -43,7 +43,7 @@ python manage.py runserver 8000
 ```
 
 Swagger en <http://localhost:8000/api/v1/authentication/docs>. Para las rutas protegidas, pulsa
-**Authorize** y escribe `dummy-<userId>`, por ejemplo `dummy-u-123`.
+**Authorize** y escribe `dummy-<userId>`, por ejemplo `dummy-u-123`, o un token de Auth.
 
 ### Con el gateway
 
@@ -59,21 +59,43 @@ Hay que repetirlo cada vez que se vuelva a crear el contenedor. CORS lo configur
 
 ## Variables de entorno
 
-Están todas en [`.env.example`](.env.example). Con `ENV=prod`, `DJANGO_SECRET_KEY` y `MONGODB_URI` son
-obligatorias.
+Están todas en [`.env.example`](.env.example). `ENV` solo admite `local` (por defecto), `ci` y `prod`.
+Con `ENV=prod`, `DJANGO_SECRET_KEY`, `MONGODB_URI` y `AUTH_JWT_PRIVATE_KEY` son obligatorias.
 
 La base de datos es la de `MONGODB_DB_NAME`. Si falta, la que lleve `MONGODB_URI` en la ruta y, si no,
 `buks_authentication`.
 
+## Tokens (JWT)
+
+Auth firma los tokens con RS256 y es el único con la clave privada. Los demás micros los validan con la
+pública, como explica la [guía](https://github.com/fis-library/docs/blob/main/infrastructure/jwt-guide.md).
+
+| Entorno | Clave privada |
+|---|---|
+| Producción | `AUTH_JWT_PRIVATE_KEY`. Si falta o no es válida, el micro no arranca |
+| Local | Si la variable está vacía, se crea una en `.dev/` y se reutiliza. En Docker dura lo que el contenedor |
+| Tests | Una nueva en memoria en cada ejecución |
+
+Fuera de producción también se acepta `Bearer dummy-<userId>`, hasta A4.
+
+Todavía no hay login. Para conseguir un token de prueba:
+
+```bash
+python manage.py shell -c "from accounts.tokens import create_access_token as t; print(t('675f1a2b3c4d5e6f7a8b9c0d', 'ana_lectora', ['user']))"
+```
+
+Con Docker, el mismo comando detrás de `docker compose exec app`.
+
 ## Endpoints
 
-Prefijo `/api/v1/authentication/`. Todas las rutas piden `Authorization: Bearer dummy-<userId>`
-salvo `health`, `ready`, `docs` y `openapi.json`.
+Prefijo `/api/v1/authentication/`. Todas las rutas piden `Authorization: Bearer <token>`
+salvo `health`, `ready`, `.well-known/jwks.json`, `docs` y `openapi.json`.
 
 | Método | Ruta | Para qué |
 |---|---|---|
 | GET | `health` | Liveness, sin tocar la base de datos |
 | GET | `ready` | 200 si conecta con MongoDB; si no, 503 |
+| GET | `.well-known/jwks.json` | Clave pública para validar los tokens |
 | GET | `docs`, `openapi.json` | Swagger UI y esquema OpenAPI |
 | GET | `users?ids=a,b` | Nombre y avatar de hasta 50 lectores, para otros micros |
 
@@ -91,7 +113,7 @@ salvo `health`, `ready`, `docs` y `openapi.json`.
 | `675a1f0c2b9e4a0012345603` | `pepe_basico`, sin avatar (iniciales) |
 | `675a1f0c2b9e4a0012345699` | Cuenta eliminada: `deleted: true`, `username` y `avatarUrl` a `null` |
 
-Con el JWT de A2 los ids serán ObjectId (24 caracteres hexadecimales).
+Con el JWT los ids son ObjectId (24 caracteres hexadecimales).
 
 ## Eventos
 
@@ -113,7 +135,10 @@ accounts/
   views.py           endpoints
   serializers.py     forma de respuestas y parámetros (y del OpenAPI)
   fixtures.py        datos fijos de los stubs
-  authentication.py  Bearer dummy-<userId>
+  keys.py            clave que firma los tokens y su parte pública
+  tokens.py          crear y validar el JWT
+  authentication.py  usuario de la petición: JWT o dummy-<userId>
+  management/        comando ensure_jwt_key
   errors.py          formato de error {code, message, details?}
 tests/
   in_process/        con el cliente de Django

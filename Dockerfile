@@ -15,7 +15,8 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY . .
-RUN chmod +x docker-entrypoint.sh
+# .dev guarda la clave del JWT que se crea sola en local
+RUN chmod +x docker-entrypoint.sh && mkdir .dev && chown app .dev
 
 USER app
 EXPOSE 8000

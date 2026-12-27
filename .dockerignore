@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+.dev/
 .git
 .github
 .venv

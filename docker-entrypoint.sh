@@ -3,6 +3,7 @@
 # Si algo falla (por ejemplo, migrate), el contenedor se para
 set -e
 
+python manage.py ensure_jwt_key
 python manage.py migrate --noinput
 
 exec gunicorn config.wsgi:application \

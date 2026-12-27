@@ -25,6 +25,19 @@ class HealthSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=["ok"])
 
 
+class JwkSerializer(serializers.Serializer):
+    kty = serializers.ChoiceField(choices=["RSA"])
+    use = serializers.ChoiceField(choices=["sig"])
+    alg = serializers.ChoiceField(choices=["RS256"])
+    kid = serializers.CharField(help_text="Id de la clave; coincide con el `kid` de la cabecera del JWT")
+    n = serializers.CharField(help_text="Módulo (base64url)")
+    e = serializers.CharField(help_text="Exponente (base64url)")
+
+
+class JwksSerializer(serializers.Serializer):
+    keys = JwkSerializer(many=True)
+
+
 class UserSummarySerializer(serializers.Serializer):
     id = serializers.CharField()
     username = serializers.CharField(allow_null=True, help_text="null si la cuenta se eliminó")

@@ -1,8 +1,8 @@
-"""health y ready son definitivas; users?ids= es un stub con datos fijos (fixtures.py)."""
+"""health, ready y jwks.json son definitivas; users?ids= es un stub con datos fijos (fixtures.py)."""
 import re
 
 from django.db import connection
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from . import fixtures
 from . import serializers as s
 from .errors import ApiError
+from .keys import get_signing_key
 
 TAG_SYSTEM = "Sistema"
 TAG_USERS = "Usuarios"
@@ -62,6 +63,21 @@ class ReadyView(APIView):
             raise ApiError(503, "NOT_READY", "No hay conexión con la base de datos.",
                            {"mongo": type(exc).__name__}) from exc
         return Response({"status": "ok"})
+
+
+class JwksView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        operation_id="getJwks", tags=[TAG_SYSTEM], auth=[],
+        summary="Claves públicas para verificar el JWT (JWKS)",
+        description="Público y cacheable. El `kid` de la cabecera del JWT indica con qué clave se comprueba.",
+        parameters=[OpenApiParameter("Cache-Control", str, OpenApiParameter.HEADER, response=[200])],
+        responses={200: s.JwksSerializer},
+    )
+    def get(self, request):
+        return Response({"keys": [get_signing_key().jwk()]}, headers={"Cache-Control": "public, max-age=3600"})
 
 
 # --- Usuarios -----------------------------------------------------------------

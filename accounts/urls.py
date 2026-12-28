@@ -12,5 +12,7 @@ urlpatterns = [
     path(".well-known/jwks.json", views.JwksView.as_view(), name="jwks"),
     path("openapi.json", SpectacularJSONAPIView.as_view(**PUBLIC), name="openapi"),
     path("docs", SpectacularSwaggerView.as_view(url_name="openapi", **PUBLIC), name="docs"),
+    path("register", views.RegisterView.as_view(), name="register"),
+    path("login", views.LoginView.as_view(), name="login"),
     path("users", views.UserListView.as_view(), name="user-list"),
 ]

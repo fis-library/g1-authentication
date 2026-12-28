@@ -45,11 +45,14 @@ JWT_DEV_KEY_FILE = BASE_DIR / ".dev" / "jwt-private.pem"
 # `Bearer dummy-<userId>`: solo para pruebas, nunca en producción. Se retira en A4.
 ALLOW_DUMMY_TOKEN = not IS_PROD
 
+# Exigir el email verificado para entrar. Apagado hasta A8: todavía no se puede verificar.
+REQUIRE_EMAIL_VERIFICATION = os.environ.get("AUTH_REQUIRE_EMAIL_VERIFICATION", "0") == "1"
+
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 INSTALLED_APPS = [
-    # Sin django.contrib.auth: el modelo de usuario propio llega con A2.
+    # Sin django.contrib.auth: el modelo de usuario es propio (accounts/models.py).
     "rest_framework",
     "drf_spectacular",
     "accounts",

@@ -9,6 +9,7 @@ ALGORITHM = "RS256"
 ISSUER = "buks-auth"
 AUDIENCE = "buks"
 ACCESS_TOKEN_SECONDS = 15 * 60
+REFRESH_TOKEN_SECONDS = 7 * 24 * 60 * 60
 CLOCK_SKEW_SECONDS = 10  # Margen por si los relojes de dos máquinas no van iguales.
 CLAIMS = ["sub", "username", "roles", "iss", "aud", "iat", "exp"]
 

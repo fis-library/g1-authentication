@@ -28,7 +28,7 @@ def test_openapi_y_docs_son_publicos(anon, api):
     res = anon.get(f"{api}/openapi.json")
     assert res.status_code == 200
     paths = res.json()["paths"]
-    assert set(paths) == {f"{api}/{p}" for p in ("health", "ready", ".well-known/jwks.json", "users")}
+    assert set(paths) == {f"{api}/{p}" for p in ("health", "ready", ".well-known/jwks.json", "register", "login", "users")}
     assert anon.get(f"{api}/docs").status_code == 200
 
 

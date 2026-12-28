@@ -78,10 +78,27 @@ pública, como explica la [guía](https://github.com/fis-library/docs/blob/main/
 
 Fuera de producción también se acepta `Bearer dummy-<userId>`, hasta A4.
 
-Todavía no hay login. Para conseguir un token de prueba:
+Para conseguir un token, regístrate y haz login:
 
 ```bash
-python manage.py shell -c "from accounts.tokens import create_access_token as t; print(t('675f1a2b3c4d5e6f7a8b9c0d', 'ana_lectora', ['user']))"
+API=http://localhost:8000/api/v1/authentication
+curl -X POST $API/register -H "Content-Type: application/json" \
+  -d '{"username": "ana_lectora", "email": "ana@example.com", "password": "lecturas2026", "acceptedTerms": true}'
+curl -X POST $API/login -H "Content-Type: application/json" \
+  -d '{"identifier": "ana_lectora", "password": "lecturas2026"}'
+```
+
+## Cuentas
+
+- El email y el nombre de usuario son únicos, sin distinguir mayúsculas de minúsculas.
+- La cuenta nace en `PENDING_VERIFICATION`. Con `AUTH_REQUIRE_EMAIL_VERIFICATION=0` puede entrar igualmente. Se
+  pondrá a 1 en A8, cuando se pueda verificar el email.
+- El login ya devuelve un refresh token, pero todavía no hay ruta para usarlo.
+
+Para crear un administrador (pide la contraseña por teclado):
+
+```bash
+python manage.py create_admin --username jefa --email jefa@example.com
 ```
 
 Con Docker, el mismo comando detrás de `docker compose exec app`.
@@ -89,7 +106,7 @@ Con Docker, el mismo comando detrás de `docker compose exec app`.
 ## Endpoints
 
 Prefijo `/api/v1/authentication/`. Todas las rutas piden `Authorization: Bearer <token>`
-salvo `health`, `ready`, `.well-known/jwks.json`, `docs` y `openapi.json`.
+salvo `register`, `login`, `health`, `ready`, `.well-known/jwks.json`, `docs` y `openapi.json`.
 
 | Método | Ruta | Para qué |
 |---|---|---|
@@ -97,6 +114,8 @@ salvo `health`, `ready`, `.well-known/jwks.json`, `docs` y `openapi.json`.
 | GET | `ready` | 200 si conecta con MongoDB; si no, 503 |
 | GET | `.well-known/jwks.json` | Clave pública para validar los tokens |
 | GET | `docs`, `openapi.json` | Swagger UI y esquema OpenAPI |
+| POST | `register` | Crear una cuenta |
+| POST | `login` | Entrar con email o usuario; devuelve los tokens |
 | GET | `users?ids=a,b` | Nombre y avatar de hasta 50 lectores, para otros micros |
 
 `users` es un stub sin MongoDB ([`accounts/fixtures.py`](accounts/fixtures.py)), hasta A4:
@@ -122,10 +141,12 @@ Ninguno todavía.
 ## Tests
 
 ```bash
+docker compose up -d db
 pytest
 ```
 
-No necesitan MongoDB.
+Necesitan MongoDB: usan el de `MONGODB_URI`, en una base aparte (`test_...`) que se borra al acabar. Con el `.env`
+preparado para `runserver` no hay que configurar nada más.
 
 ## Estructura
 
@@ -133,12 +154,14 @@ No necesitan MongoDB.
 config/              settings y urls
 accounts/
   views.py           endpoints
+  services.py        registro, credenciales y sesiones
+  models.py          lo que se guarda en MongoDB
   serializers.py     forma de respuestas y parámetros (y del OpenAPI)
   fixtures.py        datos fijos de los stubs
   keys.py            clave que firma los tokens y su parte pública
   tokens.py          crear y validar el JWT
   authentication.py  usuario de la petición: JWT o dummy-<userId>
-  management/        comando ensure_jwt_key
+  management/        comandos ensure_jwt_key y create_admin
   errors.py          formato de error {code, message, details?}
 tests/
   in_process/        con el cliente de Django

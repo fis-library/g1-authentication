@@ -28,6 +28,12 @@ def jwt_key(settings, session_pem):
     get_signing_key.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def fast_passwords(settings):
+    """El cifrado real tarda a propósito casi un segundo; en los tests sobra."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
 @pytest.fixture
 def anon():
     """Cliente sin token."""

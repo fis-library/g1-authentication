@@ -93,9 +93,21 @@ curl -X POST $API/login -H "Content-Type: application/json" \
 - El email y el nombre de usuario son únicos, sin distinguir mayúsculas de minúsculas.
 - La cuenta nace en `PENDING_VERIFICATION`. Con `AUTH_REQUIRE_EMAIL_VERIFICATION=0` puede entrar igualmente. Se
   pondrá a 1 en A8, cuando se pueda verificar el email.
-- El login ya devuelve un refresh token, pero todavía no hay ruta para usarlo.
 
-Para crear un administrador (pide la contraseña por teclado):
+### Sesiones
+
+El token de acceso dura 15 minutos. `refresh` lo renueva con el refresh token, que dura 7 días y se cambia por uno
+nuevo en cada uso:
+
+- Repetir uno ya usado vale durante 10 segundos, por si dos pestañas renuevan a la vez. Después se toma por un robo:
+  se cierran todas las sesiones de la cuenta.
+- `logout` cierra la sesión de ese refresh token y `logout-all`, todas las del usuario. El token de acceso ya emitido
+  sigue valiendo hasta que caduca.
+- MongoDB borra solo los refresh tokens caducados, con un índice TTL.
+
+### Administradores
+
+Para crear uno (pide la contraseña por teclado):
 
 ```bash
 python manage.py create_admin --username jefa --email jefa@example.com
@@ -106,7 +118,7 @@ Con Docker, el mismo comando detrás de `docker compose exec app`.
 ## Endpoints
 
 Prefijo `/api/v1/authentication/`. Todas las rutas piden `Authorization: Bearer <token>`
-salvo `register`, `login`, `health`, `ready`, `.well-known/jwks.json`, `docs` y `openapi.json`.
+salvo `register`, `login`, `refresh`, `logout`, `health`, `ready`, `.well-known/jwks.json`, `docs` y `openapi.json`.
 
 | Método | Ruta | Para qué |
 |---|---|---|
@@ -116,6 +128,9 @@ salvo `register`, `login`, `health`, `ready`, `.well-known/jwks.json`, `docs` y 
 | GET | `docs`, `openapi.json` | Swagger UI y esquema OpenAPI |
 | POST | `register` | Crear una cuenta |
 | POST | `login` | Entrar con email o usuario; devuelve los tokens |
+| POST | `refresh` | Cambiar el refresh token por un par de tokens nuevo |
+| POST | `logout` | Cerrar la sesión de un refresh token |
+| POST | `logout-all` | Cerrar todas las sesiones del usuario |
 | GET | `users?ids=a,b` | Nombre y avatar de hasta 50 lectores, para otros micros |
 
 `users` es un stub sin MongoDB ([`accounts/fixtures.py`](accounts/fixtures.py)), hasta A4:

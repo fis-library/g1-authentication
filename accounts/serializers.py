@@ -94,6 +94,10 @@ class LoginSerializer(StrictSerializer):
     password = serializers.CharField(max_length=128, trim_whitespace=False)
 
 
+class RefreshSerializer(StrictSerializer):
+    refresh_token = serializers.CharField(help_text="El último que devolvió el login o el refresh")
+
+
 class TokenPairSerializer(serializers.Serializer):
     access_token = serializers.CharField(help_text="JWT RS256, para la cabecera Authorization")
     token_type = serializers.ChoiceField(choices=["Bearer"])

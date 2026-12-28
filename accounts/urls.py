@@ -14,5 +14,8 @@ urlpatterns = [
     path("docs", SpectacularSwaggerView.as_view(url_name="openapi", **PUBLIC), name="docs"),
     path("register", views.RegisterView.as_view(), name="register"),
     path("login", views.LoginView.as_view(), name="login"),
+    path("refresh", views.RefreshView.as_view(), name="refresh"),
+    path("logout", views.LogoutView.as_view(), name="logout"),
+    path("logout-all", views.LogoutAllView.as_view(), name="logout-all"),
     path("users", views.UserListView.as_view(), name="user-list"),
 ]

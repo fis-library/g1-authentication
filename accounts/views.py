@@ -141,6 +141,51 @@ class LoginView(PublicView):
         return Response(services.open_session(user), headers={"Cache-Control": "no-store"})
 
 
+class RefreshView(PublicView):
+    @extend_schema(
+        operation_id="refreshToken", tags=[TAG_SESSION], auth=[],
+        summary="Renovar el token de acceso con el refresh token",
+        description=(
+            "No pide JWT. El refresh token usado se cambia por el nuevo. Se puede repetir durante 10 segundos, por "
+            "si dos pestañas renuevan a la vez; después, reutilizarlo cierra todas las sesiones del usuario."
+        ),
+        request=s.RefreshSerializer,
+        responses={
+            200: s.TokenPairSerializer,
+            401: err("INVALID_REFRESH_TOKEN: no existe, ha caducado o la sesión está cerrada"),
+            422: err("VALIDATION_ERROR"),
+        },
+    )
+    def post(self, request):
+        tokens = services.refresh_session(validated_body(s.RefreshSerializer, request)["refresh_token"])
+        return Response(tokens, headers={"Cache-Control": "no-store"})
+
+
+class LogoutView(PublicView):
+    @extend_schema(
+        operation_id="logout", tags=[TAG_SESSION], auth=[], summary="Cerrar sesión",
+        description=(
+            "No pide JWT. Responde 204 aunque el refresh token no exista. El JWT ya emitido sigue valiendo hasta "
+            "que caduca (15 min)."
+        ),
+        request=s.RefreshSerializer,
+        responses={204: None, 422: err("VALIDATION_ERROR")},
+    )
+    def post(self, request):
+        services.logout(validated_body(s.RefreshSerializer, request)["refresh_token"])
+        return Response(status=204)
+
+
+class LogoutAllView(APIView):
+    @extend_schema(
+        operation_id="logoutAll", tags=[TAG_SESSION], summary="Cerrar todas las sesiones del usuario",
+        request=None, responses={204: None, 401: UNAUTHORIZED},
+    )
+    def post(self, request):
+        services.close_all_sessions(request.user.id)
+        return Response(status=204)
+
+
 # --- Usuarios -----------------------------------------------------------------
 
 

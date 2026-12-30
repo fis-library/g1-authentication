@@ -12,7 +12,12 @@ from django.utils import timezone
 
 from .errors import ApiError
 from .models import RefreshToken, User
-from .tokens import ACCESS_TOKEN_SECONDS, REFRESH_REUSE_SECONDS, REFRESH_TOKEN_SECONDS, create_access_token
+from .tokens import (
+    ACCESS_TOKEN_SECONDS,
+    REFRESH_REUSE_SECONDS,
+    REFRESH_TOKEN_SECONDS,
+    create_access_token,
+)
 
 
 def create_user(username, email, password, **fields):

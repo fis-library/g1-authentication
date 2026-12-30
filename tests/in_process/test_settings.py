@@ -29,7 +29,7 @@ def allow_dummy_with(env):
     return subprocess.run(
         [sys.executable, "-c", "from config import settings; print(settings.ALLOW_DUMMY_TOKEN)"],
         cwd=settings.BASE_DIR, env={**os.environ, **PROD, "ENV": env},
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )
 
 

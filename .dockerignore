@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.dev/
+.git
+.github
+.venv
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+docker-compose*.y*ml
+compose*.y*ml

@@ -24,6 +24,9 @@ def env_list(name, default=""):
 
 
 ENV = os.environ.get("ENV", "local")
+if ENV not in ("local", "ci", "prod"):
+    # Sin esto, un `ENV=production` arrancaría como local: con el dummy y sin exigir los secretos.
+    raise ImproperlyConfigured(f"ENV tiene que ser local, ci o prod, no {ENV!r}")
 IS_PROD = ENV == "prod"
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
@@ -32,11 +35,24 @@ if not SECRET_KEY:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY es obligatoria con ENV=prod")
     SECRET_KEY = "insecure-dev-key-solo-para-local"
 
+# --- JWT ---------------------------------------------------------------------
+# Clave privada RSA en PEM. Se puede escribir en una sola línea, con \n en vez de saltos de línea.
+JWT_PRIVATE_KEY = os.environ.get("AUTH_JWT_PRIVATE_KEY", "").replace("\\n", "\n").strip()
+if IS_PROD and not JWT_PRIVATE_KEY:
+    raise ImproperlyConfigured("AUTH_JWT_PRIVATE_KEY es obligatoria con ENV=prod")
+# Sin clave, en local se crea una aquí (accounts/keys.py). No se sube a git.
+JWT_DEV_KEY_FILE = BASE_DIR / ".dev" / "jwt-private.pem"
+# `Bearer dummy-<userId>`: solo para pruebas, nunca en producción. Se retira en A4.
+ALLOW_DUMMY_TOKEN = not IS_PROD
+
+# Exigir el email verificado para entrar. Apagado hasta A8: todavía no se puede verificar.
+REQUIRE_EMAIL_VERIFICATION = os.environ.get("AUTH_REQUIRE_EMAIL_VERIFICATION", "0") == "1"
+
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 INSTALLED_APPS = [
-    # Sin django.contrib.auth: el modelo de usuario propio llega con A2.
+    # Sin django.contrib.auth: el modelo de usuario es propio (accounts/models.py).
     "rest_framework",
     "drf_spectacular",
     "accounts",
@@ -67,11 +83,16 @@ if not MONGODB_URI:
         raise ImproperlyConfigured("MONGODB_URI es obligatoria con ENV=prod")
     MONGODB_URI = "mongodb://localhost:27017/buks_authentication"
 
+# Las URI de Docker y de Atlas no llevan la base en la ruta; por eso va en su propia variable.
+MONGODB_DB_NAME = (
+    os.environ.get("MONGODB_DB_NAME") or parse_uri(MONGODB_URI)["database"] or "buks_authentication"
+)
+
 DATABASES = {
     "default": {
         "ENGINE": "django_mongodb_backend",
         "HOST": MONGODB_URI,
-        "NAME": parse_uri(MONGODB_URI)["database"] or "buks_authentication",
+        "NAME": MONGODB_DB_NAME,
         "OPTIONS": {
             "serverSelectionTimeoutMS": int(os.environ.get("AUTH_MONGODB_TIMEOUT_MS", "3000")),
         },
@@ -91,7 +112,7 @@ API_PREFIX = "api/v1/authentication/"
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["djangorestframework_camel_case.render.CamelCaseJSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["djangorestframework_camel_case.parser.CamelCaseJSONParser"],
-    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.DummyBearerAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.BearerAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "UNAUTHENTICATED_USER": None,
     "UNAUTHENTICATED_TOKEN": None,

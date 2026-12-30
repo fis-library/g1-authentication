@@ -2,8 +2,8 @@
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 
 
-class DummyBearerScheme(OpenApiAuthenticationExtension):
-    target_class = "accounts.authentication.DummyBearerAuthentication"
+class BearerScheme(OpenApiAuthenticationExtension):
+    target_class = "accounts.authentication.BearerAuthentication"
     name = "bearerAuth"
 
     def get_security_definition(self, auto_schema):
@@ -11,5 +11,5 @@ class DummyBearerScheme(OpenApiAuthenticationExtension):
             "type": "http",
             "scheme": "bearer",
             "bearerFormat": "JWT",
-            "description": "De momento, `dummy-<userId>`. Con A2, el JWT RS256.",
+            "description": "Token de acceso RS256 de Auth. Fuera de producción también vale `dummy-<userId>`.",
         }

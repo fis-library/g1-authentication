@@ -163,10 +163,17 @@ pytest
 Necesitan MongoDB: usan el de `MONGODB_URI`, en una base aparte (`test_...`) que se borra al acabar. Con el `.env`
 preparado para `runserver` no hay que configurar nada más.
 
+Los de `tests/out_of_process` llaman por HTTP al micro ya levantado y solo se ejecutan si se piden. `BASE_URL` cambia la
+dirección (por defecto, `http://localhost:8000`):
+
+```bash
+pytest tests/out_of_process -m e2e
+```
+
 Antes de subir cambios, pasa también el lint: `ruff check .` (con `--fix` arregla lo que puede).
 
-La CI ([`ci.yml`](.github/workflows/ci.yml)) pasa el lint, la validación del OpenAPI y los tests in-process en cada PR
-y en cada push a `develop` o `main`. En esos push, si todo está en verde, publica la imagen en GHCR.
+La CI ([`ci.yml`](.github/workflows/ci.yml)) pasa el lint, la validación del OpenAPI y todos los tests en cada PR y en
+cada push a `develop` o `main`. En esos push, si todo está en verde, publica la imagen en GHCR.
 
 ## Estructura
 
@@ -185,5 +192,5 @@ accounts/
   errors.py          formato de error {code, message, details?}
 tests/
   in_process/        con el cliente de Django
-  out_of_process/    contra el micro levantado (marca e2e; aún vacío)
+  out_of_process/    contra el micro levantado (marca e2e)
 ```

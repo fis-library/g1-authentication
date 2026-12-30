@@ -83,7 +83,7 @@ class ReadyView(PublicView):
     def get(self, request):
         try:
             mongo_ping()
-        except Exception as exc:  # noqa: BLE001  Cualquier fallo de Mongo es 503.
+        except Exception as exc:  # Cualquier fallo de Mongo es 503.
             raise ApiError(503, "NOT_READY", "No hay conexión con la base de datos.",
                            {"mongo": type(exc).__name__}) from exc
         return Response({"status": "ok"})

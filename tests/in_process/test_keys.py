@@ -51,7 +51,7 @@ def run_command(**env):
     return subprocess.run(
         [sys.executable, "manage.py", "ensure_jwt_key"], cwd=django_settings.BASE_DIR,
         env={**os.environ, "ENV": "prod", "DJANGO_SECRET_KEY": "x", "MONGODB_URI": "mongodb://localhost/x", **env},
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )
 
 

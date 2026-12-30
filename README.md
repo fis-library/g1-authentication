@@ -163,6 +163,11 @@ pytest
 Necesitan MongoDB: usan el de `MONGODB_URI`, en una base aparte (`test_...`) que se borra al acabar. Con el `.env`
 preparado para `runserver` no hay que configurar nada más.
 
+Antes de subir cambios, pasa también el lint: `ruff check .` (con `--fix` arregla lo que puede).
+
+La CI ([`ci.yml`](.github/workflows/ci.yml)) pasa el lint, la validación del OpenAPI y los tests in-process en cada PR
+y en cada push a `develop` o `main`. En esos push, si todo está en verde, publica la imagen en GHCR.
+
 ## Estructura
 
 ```

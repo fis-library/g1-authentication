@@ -4,7 +4,6 @@ import secrets
 import uuid
 from datetime import timedelta
 
-from bson import ObjectId
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError
@@ -129,5 +128,4 @@ def _close_session(session_id):
 
 
 def close_all_sessions(user_id):
-    if ObjectId.is_valid(user_id):  # El id de un token dummy no lo es, y no tiene sesiones.
-        RefreshToken.objects.filter(user_id=user_id).delete()
+    RefreshToken.objects.filter(user_id=user_id).delete()

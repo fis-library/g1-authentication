@@ -215,9 +215,9 @@ def test_logout_all_pide_un_jwt(new_session, anon, api, logout_all):
     assert RefreshToken.objects.count() == 1
 
 
-def test_logout_all_con_el_token_dummy_no_hace_nada(new_session, client, api):
+def test_logout_all_no_acepta_el_token_dummy(ana, new_session, logout_all):
     new_session()
-    assert client.post(f"{api}/logout-all").status_code == 204
+    assert logout_all(f"dummy-{ana.pk}").status_code == 401
     assert RefreshToken.objects.count() == 1
 
 

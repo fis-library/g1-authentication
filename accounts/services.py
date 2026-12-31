@@ -1,10 +1,9 @@
-"""Cuentas y sesiones: la lógica que usan las vistas y los comandos."""
+"""Cuentas, sesiones y perfiles: la lógica que usan las vistas y los comandos."""
 import hashlib
 import secrets
 import uuid
 from datetime import timedelta
 
-from bson import ObjectId
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError
@@ -129,5 +128,35 @@ def _close_session(session_id):
 
 
 def close_all_sessions(user_id):
-    if ObjectId.is_valid(user_id):  # El id de un token dummy no lo es, y no tiene sesiones.
-        RefreshToken.objects.filter(user_id=user_id).delete()
+    RefreshToken.objects.filter(user_id=user_id).delete()
+
+
+# --- Perfiles públicos ---
+
+# Lo único que se lee de la base: el email y la contraseña no llegan a salir de MongoDB.
+PUBLIC_FIELDS = ("username", "status", "created_at")
+
+
+def get_users(ids):
+    """Los usuarios que existen, sin repetir y en el orden pedido. Una sola consulta."""
+    found = {str(user.pk): user for user in User.objects.only(*PUBLIC_FIELDS).filter(pk__in=ids)}
+    return [found[user_id] for user_id in dict.fromkeys(ids) if user_id in found]
+
+
+def find_by_username(username):
+    """El usuario con ese nombre, sin distinguir mayúsculas. None si no existe o se eliminó."""
+    return (User.objects.only(*PUBLIC_FIELDS).filter(username_key=username.lower())
+            .exclude(status=User.Status.DELETED).first())
+
+
+def user_not_found():
+    return ApiError(404, "USER_NOT_FOUND", "No existe ningún usuario con ese id.")
+
+
+def get_public_user(user_id):
+    user = User.objects.only(*PUBLIC_FIELDS).filter(pk=user_id).first()
+    if user is None:
+        raise user_not_found()
+    if user.status == User.Status.DELETED:
+        raise ApiError(410, "USER_DELETED", "Esta cuenta se ha eliminado.")
+    return user

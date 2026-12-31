@@ -10,11 +10,7 @@ def test_users_pide_token(anon, api):
     assert res["WWW-Authenticate"] == "Bearer"
 
 
-def test_token_dummy_aceptado(client, api):
-    assert client.get(f"{api}/users", {"ids": ANA}).status_code == 200
-
-
-@pytest.mark.parametrize("header", ["Bearer abc", "Bearer dummy-", "Basic dummy-u-1"])
+@pytest.mark.parametrize("header", ["Bearer", "Bearer abc", "Basic abc", f"Bearer dummy-{ANA}"])
 def test_token_no_valido_401(anon, api, header):
     res = anon.get(f"{api}/users", {"ids": ANA}, HTTP_AUTHORIZATION=header)
     assert res.status_code == 401

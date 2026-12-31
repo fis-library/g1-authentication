@@ -4,6 +4,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from rest_framework.test import APIClient
 
 from accounts.keys import get_signing_key
+from accounts.tokens import create_access_token
 
 API = "/api/v1/authentication"
 
@@ -42,9 +43,10 @@ def anon():
 
 @pytest.fixture
 def client():
-    """Cliente con el token de transición `Bearer dummy-<userId>`."""
+    """Cliente con el JWT de un usuario."""
     c = APIClient()
-    c.credentials(HTTP_AUTHORIZATION="Bearer dummy-u-123")
+    token = create_access_token("675f1a2b3c4d5e6f7a8b9c0d", "ana_lectora", ["user"])
+    c.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
     return c
 
 

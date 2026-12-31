@@ -11,5 +11,5 @@ class BearerScheme(OpenApiAuthenticationExtension):
             "type": "http",
             "scheme": "bearer",
             "bearerFormat": "JWT",
-            "description": "Token de acceso RS256 de Auth. Fuera de producción también vale `dummy-<userId>`.",
+            "description": "Token de acceso RS256 de Auth.",
         }

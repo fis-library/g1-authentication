@@ -25,7 +25,7 @@ def env_list(name, default=""):
 
 ENV = os.environ.get("ENV", "local")
 if ENV not in ("local", "ci", "prod"):
-    # Sin esto, un `ENV=production` arrancaría como local: con el dummy y sin exigir los secretos.
+    # Sin esto, un `ENV=production` arrancaría como local, sin exigir los secretos.
     raise ImproperlyConfigured(f"ENV tiene que ser local, ci o prod, no {ENV!r}")
 IS_PROD = ENV == "prod"
 
@@ -42,8 +42,6 @@ if IS_PROD and not JWT_PRIVATE_KEY:
     raise ImproperlyConfigured("AUTH_JWT_PRIVATE_KEY es obligatoria con ENV=prod")
 # Sin clave, en local se crea una aquí (accounts/keys.py). No se sube a git.
 JWT_DEV_KEY_FILE = BASE_DIR / ".dev" / "jwt-private.pem"
-# `Bearer dummy-<userId>`: solo para pruebas, nunca en producción. Se retira en A4.
-ALLOW_DUMMY_TOKEN = not IS_PROD
 
 # Exigir el email verificado para entrar. Apagado hasta A8: todavía no se puede verificar.
 REQUIRE_EMAIL_VERIFICATION = os.environ.get("AUTH_REQUIRE_EMAIL_VERIFICATION", "0") == "1"
@@ -122,7 +120,7 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "bUkS · Auth",
-    "DESCRIPTION": "Micro de Auth (G1). Esqueleto A1: `users?ids=` es un stub con datos fijos.",
+    "DESCRIPTION": "Micro de Auth (G1): cuentas, sesión y perfiles públicos.",
     "VERSION": "0.1.0",
     "OAS_VERSION": "3.1.0",
     "SERVE_INCLUDE_SCHEMA": False,

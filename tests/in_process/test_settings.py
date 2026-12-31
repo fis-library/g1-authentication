@@ -25,22 +25,22 @@ def test_nombre_de_la_base(db_name, uri, expected):
 PROD = {"DJANGO_SECRET_KEY": "x", "MONGODB_URI": "mongodb://localhost/x", "AUTH_JWT_PRIVATE_KEY": "x"}
 
 
-def allow_dummy_with(env):
+def is_prod_with(env):
     return subprocess.run(
-        [sys.executable, "-c", "from config import settings; print(settings.ALLOW_DUMMY_TOKEN)"],
+        [sys.executable, "-c", "from config import settings; print(settings.IS_PROD)"],
         cwd=settings.BASE_DIR, env={**os.environ, **PROD, "ENV": env},
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )
 
 
-@pytest.mark.parametrize(("env", "expected"), [("local", "True"), ("ci", "True"), ("prod", "False")])
-def test_el_dummy_solo_se_acepta_fuera_de_produccion(env, expected):
-    res = allow_dummy_with(env)
+@pytest.mark.parametrize(("env", "expected"), [("local", "False"), ("ci", "False"), ("prod", "True")])
+def test_entornos_validos(env, expected):
+    res = is_prod_with(env)
     assert res.stdout.strip() == expected, res.stderr
 
 
 @pytest.mark.parametrize("env", ["PROD", "production", "prod ", ""])
 def test_un_env_desconocido_no_arranca(env):
-    res = allow_dummy_with(env)
+    res = is_prod_with(env)
     assert res.returncode != 0
     assert "ENV tiene que ser local, ci o prod" in res.stderr

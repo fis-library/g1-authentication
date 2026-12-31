@@ -28,7 +28,7 @@ def signed(key=None, alg="RS256", drop=None, **changes):
 
 
 @pytest.fixture
-def call(anon, api):
+def call(anon, api, db):
     """Llama a una ruta protegida con el token que se le pase."""
     return lambda token: anon.get(f"{api}/users", {"ids": USER_ID}, HTTP_AUTHORIZATION=f"Bearer {token}")
 
@@ -76,12 +76,6 @@ def test_solo_se_acepta_rs256(call):
     assert call(signed(key="x" * 32, alg="HS256")).status_code == 401
     _, payload, _ = signed().split(".")
     assert call(f"{b64({'alg': 'none', 'typ': 'JWT'})}.{payload}.").status_code == 401
-
-
-def test_dummy_rechazado_en_produccion(call, settings):
-    settings.ALLOW_DUMMY_TOKEN = False
-    assert call("dummy-u-123").status_code == 401
-    assert call(signed()).status_code == 200
 
 
 def test_jwks_publico_y_sin_datos_privados(anon, api):

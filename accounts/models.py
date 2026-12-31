@@ -1,4 +1,8 @@
-"""Lo que Auth guarda en MongoDB: las cuentas y los refresh tokens."""
+"""Lo que Auth guarda en MongoDB: las cuentas y los refresh tokens.
+
+Los campos con UniqueConstraint llevan además un índice normal: el único que crea django-mongodb-backend es
+parcial y MongoDB no lo usa para buscar. Van en Meta.indexes porque con db_index la migración no se puede deshacer.
+"""
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models
 from django_mongodb_backend.fields import ArrayField
@@ -30,6 +34,10 @@ class User(AbstractBaseUser):
             models.UniqueConstraint(fields=["username_key"], name="users_username_key_unique"),
             models.UniqueConstraint(fields=["email"], name="users_email_unique"),
         ]
+        indexes = [
+            models.Index(fields=["username_key"], name="users_username_key"),
+            models.Index(fields=["email"], name="users_email"),
+        ]
 
     def save(self, *args, **kwargs):
         self.username_key = self.username.lower()
@@ -50,3 +58,4 @@ class RefreshToken(models.Model):
     class Meta:
         db_table = "refresh_tokens"
         constraints = [models.UniqueConstraint(fields=["token_hash"], name="refresh_tokens_hash_unique")]
+        indexes = [models.Index(fields=["token_hash"], name="refresh_tokens_hash")]

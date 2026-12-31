@@ -2,9 +2,14 @@
 
 Los campos van en snake_case y se publican en camelCase.
 """
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import User
+
+OBJECT_ID = r"^[a-f0-9]{24}$"
+USERNAME = r"^[A-Za-z0-9_]{3,20}$"
+MAX_IDS = 50
 
 
 class ErrorSerializer(serializers.Serializer):
@@ -59,7 +64,7 @@ class AccountSerializer(StrictSerializer):
     """Los datos de una cuenta nueva, venga del registro o de create_admin."""
 
     username = serializers.RegexField(
-        r"^[A-Za-z0-9_]{3,20}$",
+        USERNAME,
         error_messages={"invalid": "Usa de 3 a 20 letras, números o guiones bajos."},
     )
     email = serializers.EmailField(max_length=254)
@@ -107,21 +112,47 @@ class TokenPairSerializer(serializers.Serializer):
 
 
 class UserSummarySerializer(serializers.Serializer):
-    id = serializers.CharField()
-    username = serializers.CharField(allow_null=True, help_text="null si la cuenta se eliminó")
-    avatar_url = serializers.URLField(allow_null=True, help_text="null si usa iniciales o se eliminó")
-    deleted = serializers.BooleanField()
+    """Nombre y avatar para los demás micros."""
+
+    id = serializers.RegexField(OBJECT_ID, source="pk")
+    username = serializers.SerializerMethodField(help_text="null si la cuenta se eliminó")
+    avatar_url = serializers.SerializerMethodField(help_text="null si usa iniciales o se eliminó")
+    deleted = serializers.SerializerMethodField()
+
+    def get_username(self, user) -> str | None:
+        return None if self.get_deleted(user) else user.username
+
+    @extend_schema_field(serializers.URLField(allow_null=True))
+    def get_avatar_url(self, user):
+        return None  # Hasta A3 nadie tiene avatar.
+
+    def get_deleted(self, user) -> bool:
+        return user.status == User.Status.DELETED
+
+
+class AvatarSerializer(serializers.Serializer):
+    type = serializers.ChoiceField(choices=["upload", "preset", "initials"])
+    preset_id = serializers.CharField(required=False, help_text="Solo con `preset`")
+    url = serializers.URLField(required=False, allow_null=True, help_text="Con `upload` y `preset`")
+
+
+class PublicProfileSerializer(serializers.Serializer):
+    """Lo que cualquiera puede ver de un lector. Nunca el email, los roles ni el estado."""
+
+    id = serializers.RegexField(OBJECT_ID, source="pk")
+    username = serializers.RegexField(USERNAME)
+    avatar = serializers.SerializerMethodField()
+    bio = serializers.SerializerMethodField()
+    member_since = serializers.DateTimeField(source="created_at")
+
+    # Hasta A3 nadie tiene avatar ni bio.
+    @extend_schema_field(AvatarSerializer)
+    def get_avatar(self, user):
+        return {"type": "initials"}
+
+    def get_bio(self, user) -> str | None:
+        return None
 
 
 UserSummaryPage = paginated(UserSummarySerializer, "UserSummaryPage")
-
-
-# Mientras dure el dummy se acepta cualquier id (los de otros grupos no son ObjectId).
-USER_ID = r"^[A-Za-z0-9_-]{1,64}$"
-MAX_IDS = 50
-
-
-class UserListParams(serializers.Serializer):
-    ids = serializers.CharField(
-        help_text="Hasta 50 userId separados por comas. Devuelve uno por id, en el orden pedido.",
-    )
+PublicProfilePage = paginated(PublicProfileSerializer, "PublicProfilePage")

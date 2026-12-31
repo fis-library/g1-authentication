@@ -120,7 +120,7 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "bUkS · Auth",
-    "DESCRIPTION": "Micro de Auth (G1). Esqueleto A1: `users?ids=` es un stub con datos fijos.",
+    "DESCRIPTION": "Micro de Auth (G1): cuentas, sesión y perfiles públicos.",
     "VERSION": "0.1.0",
     "OAS_VERSION": "3.1.0",
     "SERVE_INCLUDE_SCHEMA": False,

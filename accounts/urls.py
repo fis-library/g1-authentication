@@ -18,4 +18,5 @@ urlpatterns = [
     path("logout", views.LogoutView.as_view(), name="logout"),
     path("logout-all", views.LogoutAllView.as_view(), name="logout-all"),
     path("users", views.UserListView.as_view(), name="user-list"),
+    path("users/<str:userId>", views.UserDetailView.as_view(), name="user-detail"),
 ]

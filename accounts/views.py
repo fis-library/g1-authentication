@@ -1,16 +1,21 @@
-"""Endpoints de Auth. Solo users?ids= es un stub con datos fijos (fixtures.py)."""
+"""Endpoints de Auth."""
 import re
 
 from django.conf import settings
 from django.db import connection
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    PolymorphicProxySerializer,
+    extend_schema,
+)
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import fixtures, services
 from . import serializers as s
+from . import services
 from .errors import ApiError
 from .keys import get_signing_key
 
@@ -24,14 +29,6 @@ def err(description):
 
 
 UNAUTHORIZED = err("UNAUTHORIZED: no hay token o no es válido")
-BAD_REQUEST = err("INVALID_PARAMETER o TOO_MANY_IDS")
-
-
-def validated(serializer_class, request):
-    params = serializer_class(data=request.query_params)
-    if not params.is_valid():
-        raise ApiError(400, "INVALID_PARAMETER", "Hay parámetros no válidos.", params.errors)
-    return params.validated_data
 
 
 # Código propio del campo cuando es lo único que está mal; si no, VALIDATION_ERROR.
@@ -195,7 +192,7 @@ def parse_ids(raw):
         raise ApiError(400, "INVALID_PARAMETER", "Hace falta al menos un id.", {"ids": raw})
     if len(ids) > s.MAX_IDS:
         raise ApiError(400, "TOO_MANY_IDS", f"Como mucho {s.MAX_IDS} ids.", {"count": len(ids)})
-    bad = [i for i in ids if not re.fullmatch(s.USER_ID, i)]
+    bad = [i for i in ids if not re.fullmatch(s.OBJECT_ID, i)]
     if bad:
         raise ApiError(400, "INVALID_PARAMETER", "Hay ids mal formados.", {"ids": bad})
     return ids
@@ -204,17 +201,59 @@ def parse_ids(raw):
 class UserListView(APIView):
     @extend_schema(
         operation_id="listUsers", tags=[TAG_USERS],
-        summary="Nombre y avatar de varios lectores (?ids=), para otros micros",
+        summary="Nombre y avatar de varios lectores (?ids=) o buscar por ?username=",
         description=(
-            "Hasta 50 ids; devuelve uno por id, en el orden pedido. Las cuentas eliminadas vienen con "
-            "`deleted: true` y `username` y `avatarUrl` a null. `total` es el número de elementos.\n\n"
-            "Stub A1: 4 lectores fijos y, para cualquier otro id (también `u-123`), un lector inventado "
-            "`lector_<6 últimos caracteres>` sin avatar. La consulta real y `?username=` llegan con A4."
+            "Hace falta exactamente uno de los dos filtros, y una sola vez.\n\n"
+            "**`?ids=`** (para los demás micros): hasta 50. Devuelve los que existen, sin repetir y en el orden "
+            "pedido; los que no existen se omiten. Las cuentas eliminadas vienen con `deleted: true` y `username` y "
+            "`avatarUrl` a null.\n\n"
+            "**`?username=`**: 0 o 1 perfiles públicos, sin distinguir mayúsculas de minúsculas."
         ),
-        parameters=[s.UserListParams],
-        responses={200: s.UserSummaryPage, 400: BAD_REQUEST, 401: UNAUTHORIZED},
+        parameters=[
+            OpenApiParameter(
+                "ids", {"type": "array", "minItems": 1, "maxItems": s.MAX_IDS,
+                        "items": {"type": "string", "pattern": s.OBJECT_ID}},
+                style="form", explode=False, description="userId separados por comas",
+            ),
+            OpenApiParameter("username", {"type": "string", "pattern": s.USERNAME}),
+        ],
+        responses={
+            200: PolymorphicProxySerializer(
+                "UserPage", [s.UserSummaryPage, s.PublicProfilePage], resource_type_field_name=None),
+            400: err("INVALID_FILTER (ningún filtro, los dos o uno repetido), TOO_MANY_IDS o INVALID_PARAMETER"),
+            401: UNAUTHORIZED,
+        },
     )
     def get(self, request):
-        p = validated(s.UserListParams, request)
-        users = fixtures.get_users(parse_ids(p["ids"]))
-        return Response({"items": users, "total": len(users), "limit": s.MAX_IDS, "offset": 0})
+        params = request.query_params
+        # Se cuentan: con ?ids=a&ids=b, Django se quedaría solo con el último sin avisar.
+        if len(params.getlist("ids")) + len(params.getlist("username")) != 1:
+            raise ApiError(400, "INVALID_FILTER", "Usa ids o username, solo uno y una sola vez.")
+        ids, username = params.get("ids"), params.get("username")
+        if ids is not None:
+            items = s.UserSummarySerializer(services.get_users(parse_ids(ids)), many=True).data
+            limit = s.MAX_IDS
+        else:
+            if not re.fullmatch(s.USERNAME, username):
+                raise ApiError(400, "INVALID_PARAMETER", "El nombre de usuario no es válido.", {"username": username})
+            user = services.find_by_username(username)
+            items = [s.PublicProfileSerializer(user).data] if user else []
+            limit = 1
+        return Response({"items": items, "total": len(items), "limit": limit, "offset": 0})
+
+
+class UserDetailView(APIView):
+    @extend_schema(
+        operation_id="getUser", tags=[TAG_USERS], summary="Perfil público de un lector",
+        parameters=[OpenApiParameter("userId", {"type": "string", "pattern": s.OBJECT_ID}, OpenApiParameter.PATH)],
+        responses={
+            200: s.PublicProfileSerializer,
+            401: UNAUTHORIZED,
+            404: err("USER_NOT_FOUND"),
+            410: err("USER_DELETED: la cuenta se eliminó"),
+        },
+    )
+    def get(self, request, userId):
+        if not re.fullmatch(s.OBJECT_ID, userId):
+            raise services.user_not_found()
+        return Response(s.PublicProfileSerializer(services.get_public_user(userId)).data)

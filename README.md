@@ -43,7 +43,7 @@ python manage.py runserver 8000
 ```
 
 Swagger en <http://localhost:8000/api/v1/authentication/docs>. Para las rutas protegidas, pulsa
-**Authorize** y escribe `dummy-<userId>`, por ejemplo `dummy-u-123`, o un token de Auth.
+**Authorize** y pega un token de acceso ([cómo conseguirlo](#tokens-jwt)).
 
 ### Con el gateway
 
@@ -76,7 +76,7 @@ pública, como explica la [guía](https://github.com/fis-library/docs/blob/main/
 | Local | Si la variable está vacía, se crea una en `.dev/` y se reutiliza. En Docker dura lo que el contenedor |
 | Tests | Una nueva en memoria en cada ejecución |
 
-Fuera de producción también se acepta `Bearer dummy-<userId>`, hasta A4.
+Auth no acepta el token de pruebas `dummy-<userId>`, tampoco en local.
 
 Para conseguir un token, regístrate y haz login:
 
@@ -105,6 +105,27 @@ nuevo en cada uso:
   sigue valiendo hasta que caduca.
 - MongoDB borra solo los refresh tokens caducados, con un índice TTL.
 
+### Perfil público
+
+Todos los usuarios con sesión pueden ver el `id`, el nombre, el avatar, la bio y la fecha de alta de los demás. El email,
+los roles y el estado de la cuenta no salen nunca. El avatar y la bio llegan con A3: hasta entonces, `avatarUrl` y `bio`
+son `null` y `avatar` es `{"type": "initials"}`.
+
+| | `users?ids=` | `users?username=` | `users/{userId}` |
+|---|---|---|---|
+| No existe | Se omite | Lista vacía | `404 USER_NOT_FOUND` |
+| Cuenta eliminada | `deleted: true`, sin nombre ni avatar | Lista vacía | `410 USER_DELETED` |
+| Sin verificar | Como las demás | Como las demás | Como las demás |
+
+- `?ids=` admite hasta 50 ids, separados por comas. Responde en el orden pedido y sin repetir. Como los que no existen se
+  omiten, busca cada usuario por su `id`, no por su posición.
+- `?username=` no distingue mayúsculas de minúsculas.
+- Sin filtro, con los dos o con uno repetido (`?ids=a&ids=b`), responde `400 INVALID_FILTER`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$API/users?username=ana_lectora"
+```
+
 ### Administradores
 
 Para crear uno (pide la contraseña por teclado):
@@ -132,22 +153,8 @@ salvo `register`, `login`, `refresh`, `logout`, `health`, `ready`, `.well-known/
 | POST | `logout` | Cerrar la sesión de un refresh token |
 | POST | `logout-all` | Cerrar todas las sesiones del usuario |
 | GET | `users?ids=a,b` | Nombre y avatar de hasta 50 lectores, para otros micros |
-
-`users` es un stub sin MongoDB ([`accounts/fixtures.py`](accounts/fixtures.py)), hasta A4:
-
-- Para **cualquier id** (letras, números, `-` y `_`; también los de los tokens dummy, como `u-123`)
-  devuelve un lector inventado y siempre igual: `username` = `lector_<6 últimos caracteres>`
-  (`u-123` → `lector_u_123`), `avatarUrl: null` (se pintan las iniciales) y `deleted: false`.
-- Hay 4 lectores fijos para probar los otros casos:
-
-| id | Caso |
-|---|---|
-| `675a1f0c2b9e4a0012345601` | `ana_lectora`, con avatar subido |
-| `675a1f0c2b9e4a0012345602` | `lectora_macondo`, con avatar predefinido |
-| `675a1f0c2b9e4a0012345603` | `pepe_basico`, sin avatar (iniciales) |
-| `675a1f0c2b9e4a0012345699` | Cuenta eliminada: `deleted: true`, `username` y `avatarUrl` a `null` |
-
-Con el JWT los ids son ObjectId (24 caracteres hexadecimales).
+| GET | `users?username=x` | Buscar un lector por su nombre: 0 o 1 perfiles públicos |
+| GET | `users/{userId}` | Perfil público de un lector |
 
 ## Eventos
 
@@ -184,13 +191,12 @@ El job `Contrato` compara el OpenAPI del código con el acordado en `fis-library
 config/              settings y urls
 accounts/
   views.py           endpoints
-  services.py        registro, credenciales y sesiones
+  services.py        registro, credenciales, sesiones y perfiles públicos
   models.py          lo que se guarda en MongoDB
   serializers.py     forma de respuestas y parámetros (y del OpenAPI)
-  fixtures.py        datos fijos de los stubs
   keys.py            clave que firma los tokens y su parte pública
   tokens.py          crear y validar el JWT
-  authentication.py  usuario de la petición: JWT o dummy-<userId>
+  authentication.py  usuario de la petición, según su JWT
   management/        comandos ensure_jwt_key y create_admin
   errors.py          formato de error {code, message, details?}
 tests/
